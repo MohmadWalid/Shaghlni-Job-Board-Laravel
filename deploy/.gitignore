@@ -1,0 +1,2 @@
+# Server secrets (DB passwords, APP_KEYs, Groq key)
+.env

@@ -1,0 +1,11 @@
+# Caddy gets free HTTPS certificates (Let's Encrypt) for both addresses automatically.
+
+{$APP_DOMAIN} {
+	encode gzip
+	reverse_proxy job-app:8080
+}
+
+{$BACKOFFICE_DOMAIN} {
+	encode gzip
+	reverse_proxy job-backoffice:8080
+}

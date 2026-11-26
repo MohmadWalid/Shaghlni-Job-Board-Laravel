@@ -4,3 +4,4 @@ job-backoffice/vendor/
 job-shared/vendor/
 job-app/node_modules/
 job-backoffice/node_modules/
+deploy/.env
