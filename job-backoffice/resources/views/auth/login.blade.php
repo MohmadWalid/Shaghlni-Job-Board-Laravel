@@ -50,42 +50,39 @@
             <table class="w-full text-xs">
                 <thead>
                     <tr class="border-b border-indigo-200">
-                        <th class="text-left py-1.5 pr-3 font-semibold text-indigo-600">Role</th>
-                        <th class="text-left py-1.5 pr-3 font-semibold text-indigo-600">Email</th>
-                        <th class="text-left py-1.5 pr-3 font-semibold text-indigo-600">Password</th>
-                        <th class="text-left py-1.5 font-semibold text-indigo-600">App</th>
+                        <th class="text-left py-2 pr-4 font-semibold text-indigo-600 whitespace-nowrap">Role</th>
+                        <th class="text-left py-2 pr-4 font-semibold text-indigo-600 whitespace-nowrap">Email</th>
+                        <th class="text-left py-2 font-semibold text-indigo-600 whitespace-nowrap">Password</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-indigo-100">
                     <tr>
-                        <td class="py-1.5 pr-3">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">Admin</span>
+                        <td class="py-2.5 pr-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">Admin</span>
                         </td>
-                        <td class="py-1.5 pr-3">
+                        <td class="py-2.5 pr-4 whitespace-nowrap">
                             <button type="button"
-                                onclick="document.getElementById('email').value='admin@admin.com'"
+                                onclick="document.getElementById('email').value='admin@admin.com'; document.getElementById('password').value='12345678';"
                                 class="font-mono text-indigo-700 hover:text-indigo-900 hover:underline cursor-pointer transition-colors"
-                                title="Click to fill email">admin@admin.com</button>
+                                title="Click to fill credentials">admin@admin.com</button>
                         </td>
-                        <td class="py-1.5 pr-3 font-mono text-gray-600">12345678</td>
-                        <td class="py-1.5 text-gray-500">Back Office</td>
+                        <td class="py-2.5 font-mono text-gray-600 whitespace-nowrap">12345678</td>
                     </tr>
                     <tr>
-                        <td class="py-1.5 pr-3">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">Company Owner</span>
+                        <td class="py-2.5 pr-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">Company Owner</span>
                         </td>
-                        <td class="py-1.5 pr-3">
+                        <td class="py-2.5 pr-4 whitespace-nowrap">
                             <button type="button"
-                                onclick="document.getElementById('email').value='darian35@example.net'"
+                                onclick="document.getElementById('email').value='darian35@example.net'; document.getElementById('password').value='12345678';"
                                 class="font-mono text-indigo-700 hover:text-indigo-900 hover:underline cursor-pointer transition-colors"
-                                title="Click to fill email">darian35@example.net</button>
+                                title="Click to fill credentials">darian35@example.net</button>
                         </td>
-                        <td class="py-1.5 pr-3 font-mono text-gray-600">12345678</td>
-                        <td class="py-1.5 text-gray-500">Back Office</td>
+                        <td class="py-2.5 font-mono text-gray-600 whitespace-nowrap">12345678</td>
                     </tr>
                 </tbody>
             </table>
         </div>
-        <p class="text-xs text-indigo-400 mt-2 italic">💡 Click an email to auto-fill the login form.</p>
+        <p class="text-xs text-indigo-400 mt-3 italic">💡 Click an email to auto-fill email &amp; password.</p>
     </div>
 </x-guest-layout>
