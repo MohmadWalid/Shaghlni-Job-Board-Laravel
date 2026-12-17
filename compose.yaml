@@ -1,0 +1,45 @@
+name: lab7a # Project name (prefixes container & volume names)
+
+services: # List of containers that make up the app
+  nginx: # Web server container (handles incoming HTTP requests)
+    image: nginx:alpine # Lightweight official Nginx image
+    ports:
+      - "8080:80" # Map localhost:8080 on your PC -> port 80 in Nginx (job-app)
+      - "8082:81" # Map localhost:8082 on your PC -> port 81 in Nginx (admin)
+    volumes:
+      - ./job-app/docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro # Mount job-app Nginx config (read-only)
+      - ./job-app/public:/var/www/html/public:ro # Share job-app's public/ folder so Nginx serves CSS/JS/images
+      - ./job-backoffice/docker/nginx/admin.conf:/etc/nginx/conf.d/admin.conf:ro # Mount admin Nginx config (read-only)
+      - ./job-backoffice/public:/var/www/admin/public:ro # Share admin's public/ folder at /var/www/admin/public
+    depends_on:
+      - app # Start Nginx after the 'app' container starts
+      - admin # Start Nginx after the 'admin' container starts
+
+  app: # Laravel PHP-FPM container (runs your PHP code)
+    build: ./job-app # Build the image from the Dockerfile inside job-app/
+    env_file: ./job-app/.env # Load all environment variables from job-app/.env
+    environment:
+      DB_HOST: db # Override DB_HOST to point to the 'db' container (not 127.0.0.1)
+    depends_on:
+      - db # Start 'app' after the 'db' container starts
+
+  admin: # Back-office Laravel PHP-FPM container (admin & company owners)
+    build: ./job-backoffice # Build the image from the Dockerfile inside job-backoffice/
+    env_file: ./job-backoffice/.env # Load all environment variables from job-backoffice/.env
+    environment:
+      DB_HOST: db # Override DB_HOST to point to the 'db' container (not 127.0.0.1)
+    depends_on:
+      - db # Start 'admin' after the 'db' container starts
+
+  db: # MariaDB database container
+    image: mariadb:11
+    environment: # Create DB & user on first startup using values from .env
+      MARIADB_DATABASE: ${DB_DATABASE} # Database name to create
+      MARIADB_USER: ${DB_USERNAME} # Non-root database user to create
+      MARIADB_PASSWORD: ${DB_PASSWORD} # Password for that user
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD} # Root admin password
+    volumes:
+      - db_data:/var/lib/mysql # Persist database files so data survives container restarts
+
+volumes: # Named volumes managed by Docker
+  db_data: # Declares the persistent storage volume for MariaDB
