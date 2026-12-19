@@ -21,7 +21,20 @@ services: # List of containers that make up the app
     environment:
       DB_HOST: db # Override DB_HOST to point to the 'db' container (not 127.0.0.1)
     depends_on:
-      - db # Start 'app' after the 'db' container starts
+      db:
+        condition: service_healthy # Wait until MariaDB passes its healthcheck, not just until the container starts
+
+  queue: # Laravel queue worker (processes background jobs from the DB 'jobs' table)
+    build: ./job-app # Same image as 'app' (build cache makes this instant)
+    env_file: ./job-app/.env # Same environment variables as 'app'
+    environment:
+      DB_HOST: db # Reads the same 'jobs' table, so it needs the same DB settings
+    user: www-data   # run the worker as the same limited user as PHP-FPM workers
+    command: php artisan queue:work --tries=3 # Run the worker instead of PHP-FPM; retry failed jobs up to 3 times
+    restart: unless-stopped # Restart the worker if it crashes (no HTTP request will "wake" it)
+    depends_on:
+      db:
+        condition: service_healthy # Wait until MariaDB passes its healthcheck, not just until the container starts
 
   admin: # Back-office Laravel PHP-FPM container (admin & company owners)
     build: ./job-backoffice # Build the image from the Dockerfile inside job-backoffice/
@@ -29,7 +42,8 @@ services: # List of containers that make up the app
     environment:
       DB_HOST: db # Override DB_HOST to point to the 'db' container (not 127.0.0.1)
     depends_on:
-      - db # Start 'admin' after the 'db' container starts
+      db:
+        condition: service_healthy # Wait until MariaDB passes its healthcheck, not just until the container starts
 
   db: # MariaDB database container
     image: mariadb:11
@@ -38,6 +52,12 @@ services: # List of containers that make up the app
       MARIADB_USER: ${DB_USERNAME} # Non-root database user to create
       MARIADB_PASSWORD: ${DB_PASSWORD} # Password for that user
       MARIADB_ROOT_PASSWORD: ${DB_PASSWORD} # Root admin password
+    healthcheck: # Report 'healthy' only once MariaDB accepts connections and InnoDB is ready
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"] # Script shipped in the official mariadb image
+      start_period: 10s # Grace period on first boot; failures here don't count
+      interval: 10s # Run the check every 10 seconds
+      timeout: 5s # A check taking longer than this counts as a failure
+      retries: 5 # Mark 'unhealthy' after 5 failures in a row
     volumes:
       - db_data:/var/lib/mysql # Persist database files so data survives container restarts
 
