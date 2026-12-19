@@ -1,88 +1,154 @@
+{{-- resources/views/auth/login.blade.php --}}
+
 <x-guest-layout>
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+    <div x-data="{
+            filledEmail: null,
+            copied: null,
 
-    <form method="POST" action="{{ route('login') }}">
-        @csrf
+            {{-- The password field lives in its own Alpine component (show/hide toggle), so fields are found by id, not $refs. --}}
+            useAccount(email, password) {
+                document.getElementById('email').value = email;
+                document.getElementById('password').value = password;
+                this.filledEmail = email;
+                document.getElementById('login-submit').focus();
+            },
 
-        <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" autofocus
-                autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+            async copy(key, text) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    this.copied = key;
+                    setTimeout(() => { if (this.copied === key) this.copied = null }, 1500);
+                } catch (e) {
+                    // Clipboard API needs HTTPS or localhost; the value stays visible to copy by hand.
+                }
+            },
+        }">
+
+        <!-- Session Status -->
+        <x-auth-session-status class="mb-4" :status="session('status')" />
+
+        <div class="text-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-900">Welcome Back</h2>
+            <p class="text-sm text-gray-500 mt-1">Sign in to the admin dashboard</p>
         </div>
 
-        <!-- Password -->
-        <x-password-input :required="false" />
+        <form method="POST" action="{{ route('login') }}">
+            @csrf
 
-        <!-- Remember Me -->
-        <div class="block mt-4">
-            <label for="remember_me" class="inline-flex items-center">
-                <input id="remember_me" type="checkbox"
-                    class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" name="remember">
-                <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
-            </label>
-        </div>
+            <!-- Email Address -->
+            <div>
+                <x-input-label for="email" :value="__('Email')" />
+                <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')"
+                    autofocus autocomplete="username" placeholder="you@example.com" />
+                <x-input-error :messages="$errors->get('email')" class="mt-2" />
+            </div>
 
-        <div class="flex items-center justify-end mt-4">
-            @if (Route::has('password.request'))
-                <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-                    href="{{ route('password.request') }}">
-                    {{ __('Forgot your password?') }}
-                </a>
-            @endif
+            <!-- Password -->
+            <x-password-input :required="false" />
 
-            <x-primary-button class="ms-3">
-                {{ __('Log in') }}
-            </x-primary-button>
-        </div>
-    </form>
+            <!-- Remember Me -->
+            <div class="block mt-4">
+                <label for="remember_me" class="inline-flex items-center">
+                    <input id="remember_me" type="checkbox"
+                        class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" name="remember">
+                    <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
+                </label>
+            </div>
 
-    <!-- Demo Credentials -->
-    <div class="mt-6 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
-        <div class="flex items-center gap-2 mb-3">
-            <span class="text-lg">🔑</span>
-            <h2 class="text-sm font-semibold text-indigo-700 uppercase tracking-wide">Demo Credentials</h2>
-        </div>
-        <p class="text-xs text-indigo-500 mb-3">Use the following pre-seeded accounts to test the platform:</p>
-        <div class="overflow-x-auto">
-            <table class="w-full text-xs">
-                <thead>
-                    <tr class="border-b border-indigo-200">
-                        <th class="text-left py-2 pr-4 font-semibold text-indigo-600 whitespace-nowrap">Role</th>
-                        <th class="text-left py-2 pr-4 font-semibold text-indigo-600 whitespace-nowrap">Email</th>
-                        <th class="text-left py-2 font-semibold text-indigo-600 whitespace-nowrap">Password</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-indigo-100">
-                    <tr>
-                        <td class="py-2.5 pr-4 whitespace-nowrap">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">Admin</span>
-                        </td>
-                        <td class="py-2.5 pr-4 whitespace-nowrap">
-                            <button type="button"
-                                onclick="document.getElementById('email').value='admin@admin.com'; document.getElementById('password').value='12345678';"
-                                class="font-mono text-indigo-700 hover:text-indigo-900 hover:underline cursor-pointer transition-colors"
-                                title="Click to fill credentials">admin@admin.com</button>
-                        </td>
-                        <td class="py-2.5 font-mono text-gray-600 whitespace-nowrap">12345678</td>
-                    </tr>
-                    <tr>
-                        <td class="py-2.5 pr-4 whitespace-nowrap">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">Company Owner</span>
-                        </td>
-                        <td class="py-2.5 pr-4 whitespace-nowrap">
-                            <button type="button"
-                                onclick="document.getElementById('email').value='darian35@example.net'; document.getElementById('password').value='12345678';"
-                                class="font-mono text-indigo-700 hover:text-indigo-900 hover:underline cursor-pointer transition-colors"
-                                title="Click to fill credentials">darian35@example.net</button>
-                        </td>
-                        <td class="py-2.5 font-mono text-gray-600 whitespace-nowrap">12345678</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <p class="text-xs text-indigo-400 mt-3 italic">💡 Click an email to auto-fill email &amp; password.</p>
+            <div class="flex items-center justify-end mt-4">
+                @if (Route::has('password.request'))
+                    <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                        href="{{ route('password.request') }}">
+                        {{ __('Forgot your password?') }}
+                    </a>
+                @endif
+
+                <x-primary-button id="login-submit" class="ms-3">
+                    {{ __('Log in') }}
+                </x-primary-button>
+            </div>
+        </form>
+
+        @if (config('demo.enabled') && filled(config('demo.accounts')))
+            <!-- Demo Credentials -->
+            <section class="mt-8" aria-labelledby="demo-credentials-heading">
+                <div class="relative flex items-center justify-center mb-6" aria-hidden="true">
+                    <div class="absolute inset-x-0 h-px bg-gray-200"></div>
+                    <span class="relative px-4 bg-white text-xs uppercase tracking-widest text-gray-400">or</span>
+                </div>
+
+                <div class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-5">
+                    <div class="flex items-start gap-3 mb-5">
+                        <div class="w-9 h-9 flex-shrink-0 rounded-lg bg-indigo-100 flex items-center justify-center">
+                            <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 id="demo-credentials-heading" class="text-base font-semibold text-gray-900">
+                                Try a demo account
+                            </h3>
+                            <p class="text-sm text-gray-500 mt-0.5">
+                                No sign-up needed: use one of these pre-seeded accounts to explore the back office.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        @foreach (config('demo.accounts') as $i => $account)
+                            <div class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+                                <span @class([
+                                    'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border',
+                                    'bg-purple-50 text-purple-700 border-purple-200' => $account['role'] === 'Admin',
+                                    'bg-blue-50 text-blue-700 border-blue-200' => $account['role'] !== 'Admin',
+                                ])>
+                                    {{ $account['role'] }}
+                                </span>
+
+                                <dl class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    @foreach (['email' => 'Email', 'password' => 'Password'] as $field => $label)
+                                        @php $copyKey = "{$i}-{$field}"; @endphp
+                                        <div class="min-w-0">
+                                            <dt class="text-xs font-medium text-gray-500 mb-1.5">{{ $label }}</dt>
+                                            <dd class="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 pl-3 pr-1.5 py-1.5">
+                                                <span class="flex-1 min-w-0 truncate font-mono text-sm text-gray-800 select-all"
+                                                    title="{{ $account[$field] }}">{{ $account[$field] }}</span>
+                                                <button type="button" @click="copy(@js($copyKey), @js($account[$field]))"
+                                                    class="flex-shrink-0 rounded-md p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                    :aria-label="copied === @js($copyKey) ? 'Copied' : @js("Copy {$label}")">
+                                                    <svg x-show="copied !== @js($copyKey)" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                    </svg>
+                                                    <svg x-show="copied === @js($copyKey)" x-cloak class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                </button>
+                                            </dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
+
+                                <button type="button" @click="useAccount(@js($account['email']), @js($account['password']))"
+                                    class="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-indigo-200 bg-indigo-50 text-sm font-medium text-indigo-700 hover:bg-indigo-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                                    <template x-if="filledEmail === @js($account['email'])">
+                                        <span class="inline-flex items-center gap-2">
+                                            <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                            Filled in: press “Log in” to continue
+                                        </span>
+                                    </template>
+                                    <template x-if="filledEmail !== @js($account['email'])">
+                                        <span>Use this account</span>
+                                    </template>
+                                </button>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+        @endif
     </div>
 </x-guest-layout>
