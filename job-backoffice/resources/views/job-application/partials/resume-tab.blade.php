@@ -13,7 +13,8 @@
             <p class="text-sm text-gray-500 mt-1">Professional profile overview</p>
         </div>
 
-        @if ($resume->file_url ?? false)
+        {{-- Resumes uploaded through job-app store only parsed data (file_url = "N/A"): hide the dead link. --}}
+        @if (filter_var($resume->file_url ?? null, FILTER_VALIDATE_URL))
             <a href="{{ $resume->file_url }}" target="_blank"
                class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors duration-200 shadow-sm hover:shadow-md">
                 <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">

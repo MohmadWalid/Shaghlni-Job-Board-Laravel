@@ -76,12 +76,13 @@
             <!-- Application Form -->
             <form action="{{ route('job-vacancies.storeApplication', $jobVacancy) }}" method="POST"
                 enctype="multipart/form-data" x-data="{
-                    resumeOption: 'existing',
+                    resumeOption: @js(old('resume_option', $resumes->isNotEmpty() ? 'existing' : 'new')),
                     file: null,
                     fileName: '',
                     fileSize: '',
                     error: '',
                     isDragging: false,
+                    submitting: false,
 
                     validateFile(file) {
                         this.error = '';
@@ -89,20 +90,30 @@
                             this.error = 'Please upload a PDF file only';
                             return false;
                         }
-                        const maxSize = 5 * 1024 * 1024;
-                        if (file.size > maxSize) {
+                        if (file.size > 5 * 1024 * 1024) {
                             this.error = 'File size exceeds 5MB limit';
                             return false;
                         }
                         return true;
                     },
 
-                    handleFile(file) {
-                        if (this.validateFile(file)) {
-                            this.file = file;
-                            this.fileName = file.name;
-                            this.fileSize = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+                    handleFiles(files) {
+                        const file = files?.[0];
+                        if (!file) return;
+                        if (!this.validateFile(file)) {
+                            $refs.fileInput.value = '';
+                            return;
                         }
+                        // A dropped file only lives in the event: copy it into the real input
+                        // so it is actually sent with the form.
+                        if ($refs.fileInput.files !== files) {
+                            const transfer = new DataTransfer();
+                            transfer.items.add(file);
+                            $refs.fileInput.files = transfer.files;
+                        }
+                        this.file = file;
+                        this.fileName = file.name;
+                        this.fileSize = (file.size / 1024 / 1024).toFixed(2) + ' MB';
                     },
 
                     clearFile() {
@@ -111,10 +122,20 @@
                         this.fileSize = '';
                         this.error = '';
                         $refs.fileInput.value = '';
+                    },
+
+                    submit(event) {
+                        // The file input is visually hidden, so the browser cannot show its own
+                        // 'required' bubble: validate here and show the message in the dropzone.
+                        if (this.resumeOption === 'new' && !this.file) {
+                            event.preventDefault();
+                            this.error = 'Please choose a PDF resume to upload';
+                            return;
+                        }
+                        this.submitting = true; // prevents double submits during the AI parsing
                     }
-                }">
+                }" @submit="submit($event)">
                 @csrf
-                <input type="hidden" name="job_vacancy_id" value="{{ $jobVacancy->id }}">
 
                 <!-- Resume Selection Section -->
                 <div class="glass-effect rounded-2xl overflow-hidden shadow-xl mb-6 border border-gray-800">
@@ -137,7 +158,7 @@
                             @if ($resumes->count() > 0)
                                 <label class="relative block cursor-pointer">
                                     <input type="radio" name="resume_option" value="existing" x-model="resumeOption"
-                                        class="peer sr-only" checked>
+                                        class="peer sr-only" @checked(old('resume_option', 'existing') === 'existing')>
                                     <div
                                         class="p-4 bg-gray-900/50 border-2 border-gray-700 rounded-xl hover:border-indigo-600 peer-checked:border-indigo-600 peer-checked:bg-indigo-600/10 transition-all duration-300">
                                         <div class="flex items-center justify-between">
@@ -158,12 +179,13 @@
                                                 :required="resumeOption === 'existing'">
                                                 <option value="">Select a resume...</option>
                                                 @foreach ($resumes as $resume)
-                                                    <option value="{{ $resume->id }}">
+                                                    <option value="{{ $resume->id }}" @selected(old('existing_resume_id') === $resume->id)>
                                                         {{ $resume->title ?? $resume->file_name }}
                                                         - Updated {{ $resume->updated_at->format('M Y') }}
                                                     </option>
                                                 @endforeach
                                             </select>
+                                            <x-input-error :messages="$errors->get('existing_resume_id')" class="mt-2" />
                                         </div>
                                     </div>
                                 </label>
@@ -188,7 +210,7 @@
                             <!-- Option 2: Upload New Resume -->
                             <label class="relative block cursor-pointer">
                                 <input type="radio" name="resume_option" value="new" x-model="resumeOption"
-                                    class="peer sr-only" {{ $resumes->count() === 0 ? 'checked' : '' }}>
+                                    class="peer sr-only" @checked(old('resume_option') === 'new' || $resumes->isEmpty())>
                                 <div
                                     class="p-4 bg-gray-900/50 border-2 border-gray-700 rounded-xl hover:border-indigo-600 peer-checked:border-indigo-600 peer-checked:bg-indigo-600/10 transition-all duration-300">
                                     <div class="flex items-center gap-3">
@@ -223,11 +245,11 @@
 
                         <!-- Dropzone -->
                         <div class="relative">
-                            <input type="file" name="resume" x-ref="fileInput" accept=".pdf" class="hidden"
-                                @change="handleFile($event.target.files[0])" :required="resumeOption === 'new'">
+                            <input type="file" name="resume" x-ref="fileInput" accept="application/pdf,.pdf" class="hidden"
+                                @change="handleFiles($event.target.files)" :disabled="resumeOption !== 'new'">
 
                             <label @click="$refs.fileInput.click()"
-                                @drop.prevent="isDragging = false; handleFile($event.dataTransfer.files[0])"
+                                @drop.prevent="isDragging = false; handleFiles($event.dataTransfer.files)"
                                 @dragover.prevent="isDragging = true" @dragleave.prevent="isDragging = false"
                                 :class="isDragging ? 'border-indigo-600 bg-indigo-600/10' : 'border-gray-700'"
                                 class="block border-2 border-dashed rounded-xl p-8 text-center cursor-pointer hover:border-indigo-600 hover:bg-indigo-600/5 transition-all duration-300">
@@ -289,6 +311,11 @@
                             </label>
                         </div>
 
+                        <x-input-error :messages="$errors->get('resume')" class="mt-3" />
+                        @error('resume')
+                            <p class="mt-1 text-xs text-gray-500">For security, browsers do not keep the selected file after an error: please choose it again.</p>
+                        @enderror
+
                         <!-- Helper Text -->
                         <p class="mt-3 text-sm text-gray-500">
                             <span class="font-medium">Accepted format:</span> PDF only •
@@ -305,17 +332,23 @@
                     </x-back-button>
 
                     <!-- Apply Button -->
-                    <button type="submit"
-                        class="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-indigo-600 to-purple-600
+                    <button type="submit" :disabled="submitting" :aria-busy="submitting"
+                        class="disabled:cursor-wait disabled:opacity-70 disabled:hover:scale-100 w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-indigo-600 to-purple-600
                    hover:from-indigo-700 hover:to-purple-700 text-white font-semibold
                    rounded-xl shadow-lg hover:shadow-purple-500/30
                    transition-all duration-300 transform hover:scale-[1.03] active:scale-95
                    flex items-center justify-center gap-3">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg x-show="!submitting" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        <span>Submit Application</span>
+                        <svg x-show="submitting" x-cloak class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                        </svg>
+                        <span x-show="!submitting">Submit Application</span>
+                        <span x-show="submitting" x-cloak
+                            x-text="resumeOption === 'new' ? 'Analyzing your resume…' : 'Submitting…'"></span>
                     </button>
                 </div>
             </form>

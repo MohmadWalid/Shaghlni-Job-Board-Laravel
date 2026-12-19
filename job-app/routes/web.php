@@ -17,7 +17,9 @@ Route::middleware(['auth', 'role:job-seeker'])->group(function () {
 
     Route::get('/job-vacancies/{jobVacancy}', [JobVacancyController::class, 'show'])->name('job-vacancies.show');
     Route::get('/job-vacancies/{jobVacancy}/apply', [JobVacancyController::class, 'apply'])->name('job-vacancies.apply');
-    Route::post('/job-vacancies/{jobVacancy}/apply', [JobVacancyController::class, 'storeApplication'])->name('job-vacancies.storeApplication');
+    Route::post('/job-vacancies/{jobVacancy}/apply', [JobVacancyController::class, 'storeApplication'])
+        ->middleware('throttle:job-applications')
+        ->name('job-vacancies.storeApplication');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
