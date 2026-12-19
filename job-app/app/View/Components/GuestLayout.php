@@ -8,6 +8,13 @@ use Illuminate\View\View;
 class GuestLayout extends Component
 {
     /**
+     * @param  'md'|'lg'|'xl'  $width  Max width of the centered content column.
+     */
+    public function __construct(public string $width = 'md')
+    {
+    }
+
+    /**
      * Get the view / contents that represents the component.
      */
     public function render(): View
