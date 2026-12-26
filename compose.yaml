@@ -1,4 +1,4 @@
-name: lab7a # Project name (prefixes container & volume names)
+name: shaghlni # Project name (prefixes container & volume names)
 
 services: # List of containers that make up the app
   nginx: # Web server container (handles incoming HTTP requests)
