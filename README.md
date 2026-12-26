@@ -16,7 +16,7 @@ It has two Laravel apps that share one database:
  
 ## Tech
  
-Laravel 12, PHP 8.4, MariaDB, Blade, Tailwind CSS, Alpine.js, Groq API (Llama 3.3), Docker
+Laravel 12, PHP 8.4, MariaDB, Blade, Tailwind CSS, Alpine.js, Groq API (GPT-OSS 120B), Docker
  
 ## Architecture
 
