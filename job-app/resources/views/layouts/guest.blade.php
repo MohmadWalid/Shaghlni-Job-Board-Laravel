@@ -34,8 +34,14 @@
         </nav>
 
         <!-- Main Content Area for Forms -->
-        <main class="flex-1 flex items-center justify-center px-6 py-12 lg:px-12">
-            <div class="w-full max-w-md">
+        <main class="flex-1 flex items-center justify-center px-6 pt-12 pb-28 md:pb-12 lg:px-12">
+            {{-- Full class names are listed so Tailwind's scanner keeps them in the build. --}}
+            <div @class([
+                'w-full',
+                'max-w-md' => $width === 'md',
+                'max-w-lg' => $width === 'lg',
+                'max-w-xl' => $width === 'xl',
+            ])>
                 <div class="opacity-0 animate-fade-in-up space-y-8">
                     {{ $slot }}
                 </div>

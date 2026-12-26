@@ -2,39 +2,65 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\GroqApiException;
 use App\Models\JobApplication;
 use App\Services\ApplicationEvaluatorService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Queue\SerializesModels;
+use Throwable;
 
 class EvaluateApplicationJob implements ShouldQueue
 {
-    use InteractsWithQueue, Queueable, SerializesModels;
+    use Queueable;
 
-    public $tries = 3;
-    public $timeout = 120; // 2 minutes timeout for the API
+    /** Total attempts, including the first one. */
+    public int $tries = 3;
+
+    /** Seconds before each retry: give a rate-limited or degraded provider time to recover. */
+    public array $backoff = [30, 120];
+
+    /** Seconds the worker may spend on one attempt. Must exceed the HTTP timeout plus retries. */
+    public int $timeout = 120;
+
+    /** If the application was deleted before the job ran, drop the job silently. */
+    public bool $deleteWhenMissingModels = true;
 
     public function __construct(
         public JobApplication $application
     ) {}
 
-    /**
-     * Execute the job.
-     */
     public function handle(ApplicationEvaluatorService $evaluator): void
     {
-        // Load the related models
         $this->application->loadMissing(['resume', 'job_vacancy']);
 
-        // Evaluate resume against job vacancy
-        $evaluation = $evaluator->evaluate($this->application->resume, $this->application->job_vacancy);
+        try {
+            $evaluation = $evaluator->evaluate($this->application->resume, $this->application->job_vacancy);
+        } catch (GroqApiException $e) {
+            // Retrying a 400/401/404 (bad request, bad key, retired model) cannot succeed: fail now.
+            if (! $e->isTransient()) {
+                $this->fail($e);
 
-        // Update the application with the result
+                return;
+            }
+
+            throw $e; // Transient: let the queue retry with backoff.
+        }
+
         $this->application->update([
-            'ai_generated_score'    => $evaluation['score'],
+            'ai_generated_score' => $evaluation['score'],
             'ai_generated_feedback' => $evaluation['feedback'],
+        ]);
+    }
+
+    /**
+     * Called once, after the final attempt fails. The application itself is
+     * kept: only the AI evaluation is missing, and a recruiter can still review it.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $this->application->update([
+            'ai_generated_score' => 0,
+            'ai_generated_feedback' => 'AI evaluation is unavailable for this application. It will be reviewed manually.',
         ]);
     }
 }

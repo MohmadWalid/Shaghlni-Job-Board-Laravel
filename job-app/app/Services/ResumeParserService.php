@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Exceptions\GroqApiException;
+use App\Exceptions\ResumeParsingException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
-use RuntimeException;
+use Smalot\PdfParser\Parser as PdfParser;
+use Throwable;
 
 class ResumeParserService
 {
@@ -27,8 +29,8 @@ class ResumeParserService
      *   experience: string,
      *   education: string
      * }
-     * @throws InvalidArgumentException  If text cannot be extracted from the PDF.
-     * @throws RuntimeException          If the Groq API call fails.
+     * @throws ResumeParsingException  If text cannot be extracted from the PDF (user error).
+     * @throws GroqApiException        If the Groq API call fails (system error).
      */
     public function parse(UploadedFile $file): array
     {
@@ -39,44 +41,29 @@ class ResumeParserService
     }
 
     /**
-     * Extract raw text from a PDF file in-memory.
-     * PdfParser is instantiated lazily to avoid class-not-found errors
-     * at service resolution time.
+     * Extract raw text from the uploaded PDF.
      */
     private function extractTextFromPdf(UploadedFile $file): string
     {
         try {
-            // Lazy instantiation — avoids fatal error if package is missing
-            $parserClass = 'Smalot\PdfParser\Parser';
-
-            if (!class_exists($parserClass)) {
-                throw new RuntimeException('PDF parser package (smalot/pdfparser) is not installed.');
-            }
-
-            $pdfParser = new $parserClass();
-            $pdf = $pdfParser->parseFile($file->getRealPath());
-            $text = $pdf->getText();
-        } catch (RuntimeException $e) {
-            throw $e; // Re-throw our own RuntimeException
-        } catch (\Exception $e) {
-            Log::error('PDF parsing failed', [
+            $text = (new PdfParser())->parseFile($file->getRealPath())->getText();
+        } catch (Throwable $e) {
+            Log::warning('PDF parsing failed', [
                 'filename' => $file->getClientOriginalName(),
                 'error' => $e->getMessage(),
             ]);
 
-            throw new InvalidArgumentException(
-                'Unable to extract text from this PDF. Please ensure the file is text-based, not a scan.'
+            throw new ResumeParsingException(
+                'We could not read this PDF. Please make sure it is a valid, text-based PDF (not a scan) and try again.',
+                previous: $e,
             );
         }
 
-        $text = trim($text);
-        
-        // Sanitize the text to ensure it's valid UTF-8, replacing invalid sequences
-        // This prevents "json_encode error: Malformed UTF-8 characters" when sending to Groq
-        $text = mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+        // Sanitize to valid UTF-8 so json_encode() does not fail when sending the text to Groq.
+        $text = trim(mb_convert_encoding($text, 'UTF-8', 'UTF-8'));
 
-        if (empty($text) || strlen($text) < 20) {
-            throw new InvalidArgumentException(
+        if (mb_strlen($text) < 20) {
+            throw new ResumeParsingException(
                 'This PDF appears to be empty or a scanned image. Please upload a text-based PDF resume.'
             );
         }
@@ -87,7 +74,7 @@ class ResumeParserService
     /**
      * Send raw text to Groq to extract structured resume data.
      *
-     * @throws RuntimeException If the Groq API call fails.
+     * @throws GroqApiException If the Groq API call fails.
      */
     private function structureWithGroq(string $rawText): array
     {
@@ -104,7 +91,8 @@ Rules:
 - Do NOT include markdown, code fences, or any text outside the JSON object
 PROMPT;
 
-        return $this->groqApi->complete($systemPrompt, $rawText);
+        // Cap the input: a resume never needs more than this, and it bounds token cost.
+        return $this->groqApi->complete($systemPrompt, mb_substr($rawText, 0, 20000));
     }
 
     /**

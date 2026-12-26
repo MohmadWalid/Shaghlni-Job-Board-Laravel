@@ -1,3 +1,8 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Hide Alpine elements until Alpine has initialised (avoids a flash of both icons). */
+[x-cloak] {
+    display: none !important;
+}

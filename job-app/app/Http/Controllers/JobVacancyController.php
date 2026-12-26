@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\GroqApiException;
+use App\Exceptions\ResumeParsingException;
 use App\Http\Requests\StoreJobApplicationRequest;
+use App\Jobs\EvaluateApplicationJob;
 use App\Models\JobApplication;
 use App\Models\JobVacancy;
-use App\Models\Resume;
-use App\Services\ApplicationEvaluatorService;
 use App\Services\ResumeParserService;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\View\View;
 
 class JobVacancyController extends Controller
 {
@@ -24,11 +28,16 @@ class JobVacancyController extends Controller
 
     /**
      * Show the application form page.
-     **/
-    public function apply(JobVacancy $jobVacancy)
+     */
+    public function apply(Request $request, JobVacancy $jobVacancy): View|RedirectResponse
     {
+        if ($this->hasAlreadyApplied($request, $jobVacancy)) {
+            return redirect()
+                ->route('job-vacancies.show', $jobVacancy)
+                ->with('error', 'You have already applied to this job.');
+        }
 
-        $resumes = Auth::user()->resumes()->orderBy('updated_at', 'desc')->get();
+        $resumes = $request->user()->resumes()->latest('updated_at')->get();
 
         return view('job-vacancies.apply', compact('jobVacancy', 'resumes'));
     }
@@ -36,91 +45,79 @@ class JobVacancyController extends Controller
     /**
      * Store a new job application.
      *
-     * Services are injected via method injection (not constructor) to avoid
-     * breaking other routes if a service dependency is unavailable.
+     * Flow: validate (form request) -> resolve or parse the resume -> persist
+     * resume + application atomically -> queue the AI evaluation after commit.
      */
     public function storeApplication(
         StoreJobApplicationRequest $request,
         JobVacancy $jobVacancy,
         ResumeParserService $resumeParser,
-        ApplicationEvaluatorService $evaluator
-    ) {
-        // 1. Check if user already applied to this vacancy
-        $existingApplication = JobApplication::where('job_vacancy_id', $jobVacancy->id)
-            ->where('user_id', Auth::id())
-            ->first();
-
-        if ($existingApplication) {
+    ): RedirectResponse {
+        if ($this->hasAlreadyApplied($request, $jobVacancy)) {
             return redirect()
                 ->route('job-vacancies.show', $jobVacancy)
                 ->with('error', 'You have already applied to this job.');
         }
 
-        // 2. Resolve the resume
-        try {
-            if ($request->resume_option === 'existing') {
-                $resume = Resume::where('id', $request->existing_resume_id)
-                    ->where('user_id', Auth::id())
-                    ->firstOrFail();
-            } else {
-                $resume = $this->uploadNewResume($request->file('resume'), $resumeParser);
-            }
-        } catch (\Throwable $e) {
-            Log::error('Resume processing failed', [
-                'user_id' => Auth::id(),
-                'job_vacancy_id' => $jobVacancy->id,
-                'error' => $e->getMessage(),
-            ]);
+        $user = $request->user();
 
-            return redirect()
-                ->back()
-                ->withErrors(['resume' => 'Failed to process your resume: ' . $e->getMessage()])
-                ->withInput();
+        // 1. Resolve the resume. The slow, external Groq call happens here,
+        //    OUTSIDE the DB transaction, so no transaction is held open over HTTP.
+        $parsedResume = null;
+
+        if ($request->validated('resume_option') === 'new') {
+            try {
+                $parsedResume = $resumeParser->parse($request->file('resume'));
+            } catch (ResumeParsingException $e) {
+                // The user's file is unusable: their message is safe to show.
+                return back()->withErrors(['resume' => $e->getMessage()])->withInput();
+            } catch (GroqApiException $e) {
+                // A system fault: log every detail, show the user a safe, actionable message.
+                report($e);
+
+                return back()->withErrors(['resume' => $e->userMessage()])->withInput();
+            }
         }
 
-        // 3. Create the application (score and feedback will be generated asynchronously)
-        $application = JobApplication::create([
-            'job_vacancy_id'        => $jobVacancy->id,
-            'resume_id'             => $resume->id,
-            'user_id'               => Auth::id(),
-            'status'                => 'Pending',
-            'ai_generated_score'    => 0,
-            'ai_generated_feedback' => ' ',
-        ]);
+        // 2. Persist atomically: never leave an orphan resume without its application.
+        $application = DB::transaction(function () use ($request, $user, $jobVacancy, $parsedResume) {
+            $resume = $parsedResume === null
+                ? $user->resumes()->findOrFail($request->validated('existing_resume_id'))
+                : $user->resumes()->create([
+                    'file_name' => $request->file('resume')->getClientOriginalName(),
+                    'file_url' => 'N/A', // The PDF is not stored; only the parsed data is.
+                    ...$parsedResume,
+                ]);
 
-        // 4. Dispatch the background job to evaluate the application
-        \App\Jobs\EvaluateApplicationJob::dispatch($application);
+            return JobApplication::create([
+                'job_vacancy_id' => $jobVacancy->id,
+                'resume_id' => $resume->id,
+                'user_id' => $user->id,
+                'status' => 'Pending',
+                'ai_generated_score' => 0,
+                'ai_generated_feedback' => null,
+            ]);
+        });
+
+        // 3. Score asynchronously. afterCommit() guarantees the worker can see the rows.
+        EvaluateApplicationJob::dispatch($application)->afterCommit();
+
+        Log::info('Job application submitted', [
+            'application_id' => $application->id,
+            'user_id' => $user->id,
+            'job_vacancy_id' => $jobVacancy->id,
+        ]);
 
         return redirect()
             ->route('job-applications.index')
             ->with('success', 'Application submitted successfully! Our AI is currently evaluating your resume.');
     }
 
-    /**
-     * Parse a new PDF resume in-memory and persist only the structured data.
-     * The original PDF file is discarded at the end of the request lifecycle.
-     */
-    private function uploadNewResume($file, ResumeParserService $resumeParser): Resume
+    private function hasAlreadyApplied(Request $request, JobVacancy $jobVacancy): bool
     {
-        $parsedData = $resumeParser->parse($file);
-
-        $resume = Resume::create([
-            'file_name'       => $file->getClientOriginalName(),
-            'file_url'        => 'N/A',
-            'user_id'         => Auth::id(),
-            'contact_details' => $parsedData['contact_details'],
-            'summary'         => $parsedData['summary'],
-            'skills'          => $parsedData['skills'],
-            'experience'      => $parsedData['experience'],
-            'education'       => $parsedData['education'],
-        ]);
-
-        Log::info('Resume parsed and stored', [
-            'resume_id' => $resume->id,
-            'user_id' => Auth::id(),
-            'file_name' => $file->getClientOriginalName(),
-        ]);
-
-        return $resume;
+        return JobApplication::query()
+            ->where('job_vacancy_id', $jobVacancy->id)
+            ->where('user_id', $request->user()->id)
+            ->exists();
     }
 }

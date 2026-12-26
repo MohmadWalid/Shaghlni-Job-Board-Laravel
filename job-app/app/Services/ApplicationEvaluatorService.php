@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\JobVacancy;
 use App\Models\Resume;
-use Illuminate\Support\Facades\Log;
+use App\Exceptions\GroqApiException;
 
 class ApplicationEvaluatorService
 {
@@ -18,34 +18,21 @@ class ApplicationEvaluatorService
     /**
      * Evaluate resume compatibility against a job vacancy.
      *
-     * Returns a score (0–100) and actionable feedback string.
-     * On any failure, returns safe defaults so the application is never lost.
+     * Failures are deliberately NOT swallowed here: the queued job decides
+     * whether to retry (transient errors) or record a fallback (final failure).
      *
-     * @param  Resume     $resume
-     * @param  JobVacancy $jobVacancy
      * @return array{score: int, feedback: string}
+     *
+     * @throws GroqApiException
      */
     public function evaluate(Resume $resume, JobVacancy $jobVacancy): array
     {
-        try {
-            $result = $this->groqApi->complete(
-                $this->buildSystemPrompt(),
-                $this->buildUserMessage($resume, $jobVacancy)
-            );
+        $result = $this->groqApi->complete(
+            $this->buildSystemPrompt(),
+            $this->buildUserMessage($resume, $jobVacancy)
+        );
 
-            return $this->normalizeResult($result);
-        } catch (\Throwable $e) {
-            Log::error('Application evaluation failed', [
-                'resume_id' => $resume->id,
-                'job_vacancy_id' => $jobVacancy->id,
-                'error' => $e->getMessage(),
-            ]);
-
-            return [
-                'score' => 0,
-                'feedback' => 'Evaluation could not be completed at this time. Please try again later.',
-            ];
-        }
+        return $this->normalizeResult($result);
     }
 
     private function buildSystemPrompt(): string
