@@ -18,6 +18,16 @@ It has two Laravel apps that share one database:
  
 Laravel 12, PHP 8.4, MariaDB, Blade, Tailwind CSS, Alpine.js, Groq API (Llama 3.3), Docker
  
+## Architecture
+
+The app runs on Docker Compose:
+
+![Shaghlni on Docker Compose](docs/shaghlni_docker.png)
+
+Kubernetes design (the dashed parts are still planned):
+
+![Shaghlni Kubernetes design](docs/shaghlni_kubernetes.png)
+
 ## Run it locally
  
 You need PHP 8.4, Composer, and MariaDB.
