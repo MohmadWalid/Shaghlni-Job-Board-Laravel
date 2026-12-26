@@ -1,10 +1,8 @@
 # Shaghlni
  
 A job board built with Laravel 12. Job seekers apply for jobs, and companies manage their vacancies and applicants.
-I built it alone, from requirements and ERD to deployment.
- 
-It has two Laravel apps that share one database:
- 
+
+It has two Laravel apps that share one database: 
 - **job-app**: the portal for job seekers
 - **job-backoffice**: the panel for admins and company owners
  
