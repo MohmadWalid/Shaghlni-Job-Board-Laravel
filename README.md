@@ -1,117 +1,58 @@
-# 🚀 Shaghlni — Job Board Platform
+# Shaghlni
  
-<div align="center">
+A job board built with Laravel 12. Job seekers apply for jobs, and companies manage their vacancies and applicants.
+I built it alone, from requirements and ERD to deployment.
  
-[![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com)
-[![PHP](https://img.shields.io/badge/PHP-8.4+-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://php.net)
-[![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=for-the-badge&logo=mariadb&logoColor=white)](https://mariadb.org)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.x-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docker.com)
-[![Groq](https://img.shields.io/badge/Groq-Llama_3-f55036?style=for-the-badge)](https://groq.com)
-[![Laravel Queues](https://img.shields.io/badge/Laravel_Queues-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com/docs/queues)
-[![License](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
+It has two Laravel apps that share one database:
  
-**شغلني** — *"Employ Me"* in Arabic
+- **job-app**: the portal for job seekers
+- **job-backoffice**: the panel for admins and company owners
  
-> A full-featured job board platform built with Laravel as a **summer learning project** — practicing the complete software engineering lifecycle from design to deployment.
+## Features
  
-</div>
+- Search jobs by title, location, or company, and filter by type
+- Apply with a PDF resume and track the application status
+- Three roles: admin, company owner, and job seeker
+- AI score and feedback for each application, run in the background with Laravel Queues
+- Dashboard with basic analytics
  
----
+## Tech
  
-## 📖 About
+Laravel 12, PHP 8.4, MariaDB, Blade, Tailwind CSS, Alpine.js, Groq API (Llama 3.3), Docker
  
-**Shaghlni** connects job seekers with employers through two independent Laravel applications sharing a single database:
+## Run it locally
  
-| App | Description |
-|---|---|
-| **`job-app`** | Job Seeker Portal — browse jobs, apply, track applications |
-| **`job-backoffice`** | Admin & Company Owner Panel — manage companies, vacancies, and applicants |
-| **`job-worker`** | **Job-App-Worker** — Background process handling AI evaluations via Laravel Queues |
+You need PHP 8.4, Composer, and MariaDB.
  
-This project was built to go **beyond just writing code** — practicing the full engineering process:
+1. Create an empty database.
+2. In both `job-app` and `job-backoffice`, run:
  
-> 📄 Requirements (SRS) → 🏗️ System Design → 🔄 Workflow → 🗄️ ERD → 🏛️ Architecture → 🚀 Deployment
+   ```bash
+   composer install
+   cp .env.example .env
+   php artisan key:generate
+   ```
  
----
+3. In both `.env` files, set the same database name, user, and password. In `job-app/.env`, also add your `GROQ_API_KEY`.
+4. In `job-backoffice`, create the tables and demo data, then start the app:
  
-## 📂 Documentation
+   ```bash
+   php artisan migrate --seed
+   php artisan serve --port=8001
+   ```
  
-| Document | File |
-|---|---|
-| 🏛️ Project Structure | [📄 View PDF](docs/Project_Structure.pdf) |
-| 🗄️ Database ERD | [📄 View PDF](docs/ERD.PDF) |
-| 🧑‍💼 Job Seeker Flow | [📄 View PDF](docs/Job_Seeker_Flow.pdf) |
-| 🛠️ Employer & Admin Flow | [📄 View PDF](docs/Employer&Admin_Flow.pdf) |
-| 🔑 Demo Credentials | [📄 View Below](#-demo-credentials) |
+5. In `job-app`, start the app and the queue worker in two terminals:
  
----
+   ```bash
+   php artisan serve --port=8000
+   php artisan queue:work
+   ```
  
-## 🔑 Demo Credentials
+Log in to the back office with `admin@admin.com` / `12345678` (demo data only).
  
-The live demo is offline for now. After you run the app locally and seed the database, you can use these accounts:
+## Docs
  
-| Role | Email | Password | Application |
-|---|---|---|---|
-| **Admin** | `admin@admin.com` | `12345678` | Back Office |
-| **Company Owner** | Random, see the `users` table | `12345678` | Back Office |
-| **Job Seeker** | Random, see the `users` table | `12345678` | Job App |
----
- 
-## 🛠️ Tech Stack
- 
-**Backend:** Laravel 12.x · PHP 8.4+ · Eloquent ORM · Laravel Breeze  
-**Frontend:** Blade · Tailwind CSS 4.x · Alpine.js 3.x · Vite  
-**AI/LLM:** Groq API · Llama 3.3 · Background Queues  
-**Database:** MariaDB (Docker) · phpMyAdmin (Docker)  
-**DevOps:** Git · WSL 2 (Ubuntu) · Docker
- 
----
- 
-## ⚙️ Background Processing (Queues)
- 
-To ensure high performance, this project uses **Laravel Queues** to offload long-running tasks from the main request cycle:
- 
-- **Asynchronous Workflow:** When a user submits an application, the AI scoring task is dispatched to a queue. The user gets an immediate response while the worker processes the feedback.
-- **Queue Driver:** Configured to use the `database` driver for reliable task management.
-- **Worker Process:** A dedicated **Job-App-Worker** (running `php artisan queue:work`) continuously monitors and executes jobs in the background.
- 
----
- 
-## ✨ Key Features
- 
-- 🔍 Browse and search job vacancies with filtering by type, location, and category
-- 📝 Apply to jobs with resume upload (new or existing)
-- 📊 Track application status — `Pending` / `Accepted` / `Rejected`
-- 🔒 Role-based access control — `admin` / `company-owner` / `job-seeker`
-- 📈 Analytics dashboard with active users, vacancies, and conversion rates
-- 🤖 **AI Application Scoring** — Automatic compatibility score (0-10) using Groq API
-- 💡 **AI Feedback** — Instant, actionable feedback for candidates to improve their applications
-- ⚡ **Background Processing** — AI evaluations handled asynchronously via Laravel Queues
-- 🗑️ Soft delete & restore for companies, vacancies, and applications
- 
----
- 
-## 🎓 What I Learned
- 
-| # | Topic | Applied In |
-|---|---|---|
-| 1 | **MVC Architecture** | Every feature follows Model → Controller → View |
-| 2 | **Blade Template Engine** | Layouts, components, directives (`@auth`, `@can`) |
-| 3 | **Eloquent ORM & Models** | Relationships, soft deletes, eager loading |
-| 4 | **Controllers** | RESTful resource controllers with full CRUD |
-| 5 | **Forms & Validation** | Laravel Form Requests for all user input |
-| 6 | **Authentication** | Laravel Breeze (session-based) in both apps |
-| 7 | **API Authentication** | Sanctum-ready token-based auth structure |
-| 8 | **Authorization** | Role middleware + Laravel Policies (Gates) |
-| 9 | **AI Integration** | Background evaluation using Groq API & JSON mode |
-| 10 | **Queues & Jobs** | Offloading heavy AI tasks to Database queues |
- 
----
- 
-<div align="center">
- 
-**Made with ❤️ by [Mohamad Walid](https://github.com/MohmadWalid) — Summer 2025**
- 
-</div>
+- [Database ERD](docs/ERD.PDF)
+- [Job seeker flow](docs/Job_Seeker_Flow.pdf)
+- [Employer and admin flow](docs/Employer%26Admin_Flow.pdf)
  
